@@ -221,3 +221,92 @@ Bukti sisi Console (25 Nov 2026, manual):
   Console) → `docs/bukti-11-4-dialog-konfirmasi-batalkan.png` (dialog konfirmasi)
   → `docs/bukti-11-4-riwayat-sesudah-batal.png` (toast "Pengajuan dibatalkan.")
   → `docs/bukti-11-4-console-dokumen-hilang.png` (Console tinggal 1 dokumen).
+
+## Minggu 12 — Alur Bisnis Inti: Satu Proses, Awal sampai Akhir
+
+Alur presensi kini **tersambung penuh dari awal sampai akhir** dan konsisten
+di mobile & web dari satu basis kode:
+
+> Beranda (panduan langkah) → Presensi (Clock In/Out) → Riwayat → Detail
+
+- **Panduan langkah di Beranda** — kartu "Langkah Presensi Hari Ini" menampilkan
+  tiga langkah (Clock In → Clock Out → Cek Riwayat); langkah berikutnya
+  disorot, langkah selesai diberi tanda centang, sehingga pengguna tidak perlu
+  menebak aksi berikutnya dan alur tidak berhenti di tengah.
+- **Satu sumber kebenaran** — Beranda, Riwayat, Detail, dan Portal HC membaca
+  stream Cloud Firestore yang sama; tidak ada salinan daftar lokal.
+- **Satu pemilik keadaan tab** — hanya `ShellScreen` yang mengubah tab; kartu
+  lain cukup melaporkan hasil via callback (`onBukaRiwayat`, `onBukaPresensi`).
+- **Empat keadaan UI** — loading, kosong, galat, dan sukses hadir di kartu
+  lokasi cloud serta setiap daftar.
+- Uji teman: alur dijalankan dari Beranda, termasuk jalur gagal (di luar
+  radius geofence) dan jendela browser lebar/sempit.
+
+### Tabel Uji Alur End-to-End (≥ 5 kasus)
+
+| # | Kasus uji | Langkah | Hasil yang diharapkan | Hasil nyata |
+|---|-----------|---------|----------------------|-------------|
+| 1 | Alur penuh sukses | Login → Beranda → Clock In (selfie + lokasi) → Clock Out → Riwayat | Catatan hari ini muncul di Riwayat dengan durasi kerja | ✅ uji otomatis `test/alur_minggu12_test.dart` + teruji di Chrome |
+| 2 | Panduan langkah mengikuti keadaan | Sebelum Clock In → setelah Clock In → setelah Clock Out | Sorotan kartu panduan berpindah: langkah 1 → 2 → 3 selesai | ✅ uji otomatis — label langkah aktif berubah mengikuti `app.langkah` |
+| 3 | Jalur gagal: di luar radius | Buka Presensi dengan simulasi lokasi di luar radius → Clock In | Status WFH, keterangan jarak; tetap masuk alur (tidak buntu) | ✅ teruji di Chrome — kartu hero berubah "durasi berjalan" |
+| 4 | Tidak ada jalan buntu | Dari Riwayat/Detail tekan kembali | Selalu kembali ke Beranda dengan tab yang benar (bukan keluar aplikasi) | ✅ uji otomatis — navigasi via callback milik Shell |
+| 5 | Satu sumber keputusan HC | Karyawan ajukan izin → HC setujui di Portal HC | Status berubah di Riwayat karyawan tanpa refresh (stream sama) | ✅ uji unit `tugas_minggu11_test.dart` kasus 7 |
+| 6 | Sesi bertahan setelah refresh | Login → tekan F5 | Gerbang sesi memulihkan login via `authStateChanges` (bukan penyimpanan lokal) | ✅ teruji di Chrome |
+
+Bukti otomatis: `flutter test test/alur_minggu12_test.dart` — satu test
+menelusuri alur penuh: login → panduan langkah → Riwayat → cari → keadaan
+"tidak cocok" → daftar tampil kembali. Screenshot dua ukuran layar terlampir
+pada bagian Minggu 13 (responsif).
+
+## Minggu 13 — Pencarian, Filter Status & Tampilan Responsif
+
+Halaman Riwayat kini **mudah ditemukan datanya** tanpa menambah langkah baru
+pada alur Minggu 12:
+
+- **Pencarian kata kunci multi-field** (`lib/utils/filter_riwayat.dart`,
+  fungsi murni) — mencari di jenis, alasan, lokasi, status, dan tanggal
+  ("30 Nov 2026" maupun "2026-11"), tanpa membedakan huruf besar/kecil dan
+  spasi berlebih. Penyaringan di Dart (in-memory) — daftar masih kecil, lebih
+  murah daripada query Firestore ber-indeks.
+- **Chip status berjumlah** — `FilterChip` Semua/Menunggu/Disetujui/Ditolak;
+  jumlah dihitung dari data LENGKAP sebelum disaring sehingga angka chip
+  tetap stabil. Kata kunci + chip dipakai bersama (irisan).
+- **Ringkasan 3 status di Beranda** — Menunggu · Disetujui · Ditolak
+  dihitung dari stream pengajuan yang sama dengan Riwayat (satu langganan).
+- **Grid 2 kolom ≥ 860 px** — `GridView.builder` dengan
+  `mainAxisExtent: 74` (tinggi kartu dipatok, anti overflow); di bawah 860 px
+  kembali ke `ListView` satu kolom. Satu pohon widget, dua tata letak.
+- **Pesan kosong dibedakan** — "Belum ada catatan pada periode ini"
+  (belum ada data) vs "Tidak ada catatan yang cocok" (data ada, filter/kata
+  kunci terlalu sempit) — pengguna tidak mengira datanya hilang.
+
+### Tabel Uji Pencarian, Filter & Tata Letak (≥ 6 kasus)
+
+Semua kasus 1–11 diuji otomatis di `test/tugas_minggu13_test.dart`
+(`flutter test` — 11 kasus lulus) dengan fungsi murni yang sama dengan UI:
+
+| # | Kasus uji | Hasil yang diharapkan | Hasil nyata |
+|---|-----------|----------------------|-------------|
+| 1 | Cari jenis "sakit" huruf kecil/besar | Hanya pengajuan Izin Sakit tampil | ✅ uji unit kasus 1–2 |
+| 2 | Cari alasan "pernikahan" | Cocok di field alasan | ✅ uji unit kasus 3 |
+| 3 | Cari tanggal "nov" / "2026-11" | Semua pengajuan Nov 2026 cocok | ✅ uji unit kasus 4 |
+| 4 | Cari lokasi presensi "pandanaran" | Kartu WFH cocok via lokasi/keterangan | ✅ uji unit kasus 5 |
+| 5 | Chip status Disetujui | Hanya pengajuan disetujui | ✅ uji unit kasus 6 |
+| 6 | Gabungan kata kunci + status | Irisan (dan), bukan gabungan (atau) | ✅ uji unit kasus 7 |
+| 7 | Jumlah chip | Dihitung dari data lengkap, tetap stabil walau hasil saring kosong | ✅ uji unit kasus 8–9 |
+| 8 | Keadaan kosong dibedakan | "belum ada data" ≠ "tidak ada yang cocok" | ✅ uji unit kasus 10 + uji alur `alur_minggu12_test.dart` langkah 4 |
+| 9 | Grid 2 kolom ≥ 860 px | Dua kolom rapi, kartu tidak meluber (tinggi dipatok) | ✅ screenshot lebar di bawah |
+| 10 | Satu kolom < 860 px | ListView seperti ponsel | ✅ screenshot sempit di bawah |
+| 11 | Kata kunci kosong | Seluruh daftar kembali tampil | ✅ uji unit kasus 11 + uji alur langkah 5 |
+
+Screenshot dua ukuran layar (folder [`docs/`](docs/)):
+
+- `bukti-13-riwayat-sempit.png` — 420 px: pencarian "sakit" + chip berjumlah
+  + pesan **"Tidak ada catatan yang cocok"** (data ada, kata kunci tidak cocok
+  — pesan kosong terbedakan dari "belum ada data").
+- `bukti-13-riwayat-grid.png` — 960 px: kontainer ≥ 860 px → **grid 2 kolom**
+  (kartu Cuti Tahunan & presensi 17 Nov berdampingan, tinggi dipatok).
+- `bukti-13-riwayat-lebar.png` — 1280 px: sidebar + daftar satu kolom
+  (kontainer kanan-kiri < 860 px).
+- `bukti-12-beranda-sempit.png` / `bukti-12-beranda-lebar.png` — panduan
+  langkah alur presensi + ringkasan 3 status (Menunggu · Disetujui · Ditolak).
