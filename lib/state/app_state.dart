@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../firebase_options.dart';
 import '../models/models.dart';
 import '../services/layanan_firestore.dart';
 import '../utils/validasi_auth.dart';
@@ -239,6 +241,17 @@ class AppState extends ChangeNotifier {
   // INISIALISASI & PENYIMPANAN
   // ════════════════════════════════════════════════════════════
   Future<void> init() async {
+    // Inisialisasi Firebase dipindah dari main() agar frame pertama tidak
+    // menunggu jaringan — pengguna melihat loading branded jauh lebih cepat.
+    // Gagal (mis. widget test tanpa Firebase) → mode demo lokal.
+    var firebaseSiap = true;
+    try {
+      await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform);
+    } catch (_) {
+      firebaseSiap = false;
+    }
+
     try {
       _prefs = await SharedPreferences.getInstance();
       final mentah = _prefs!.getString(_kunciSimpan);
@@ -255,6 +268,12 @@ class AppState extends ChangeNotifier {
       }
     } catch (_) {
       // Penyimpanan tidak tersedia — aplikasi tetap berjalan dengan data awal.
+    }
+
+    if (!firebaseSiap) {
+      siap = true;
+      notifyListeners();
+      return;
     }
 
     // Sesi login diserahkan ke Firebase (authStateChanges). Sesi bertahan

@@ -149,15 +149,41 @@ class _LoginScreenState extends State<LoginScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Expanded(flex: 11, child: _PanelMerek()),
+        // Panel kanan: latar lembut bercorak agar kartu form terasa
+        // "mengambang" seperti halaman masuk produk modern.
         Expanded(
           flex: 10,
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: _kolomForm(),
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFEAF0F9), T.canvas],
               ),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: -90,
+                  right: -70,
+                  child: _LingkaranGaris(ukuran: 240),
+                ),
+                Positioned(
+                  bottom: -60,
+                  left: -50,
+                  child: _LingkaranGaris(ukuran: 190),
+                ),
+                Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 32, vertical: 36),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 430),
+                      child: _kolomForm(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -197,7 +223,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Data tersimpan lokal di browser · Kebijakan Privasi TIPSEN',
+                'Data tersinkron aman melalui Firebase · Kebijakan Privasi TIPSEN',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 11, color: T.textMuted),
               ),
@@ -214,13 +240,18 @@ class _LoginScreenState extends State<LoginScreen> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: T.card,
-        borderRadius: BorderRadius.circular(T.rXl),
-        border: Border.all(color: T.border),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
+          // Bayangan dua lapis agar kartu terasa mengambang di atas panel.
           BoxShadow(
-            color: const Color(0xFF1B2A46).withValues(alpha: 0.06),
-            blurRadius: 30,
-            offset: const Offset(0, 14),
+            color: const Color(0xFF1B2A46).withValues(alpha: 0.10),
+            blurRadius: 40,
+            offset: const Offset(0, 18),
+          ),
+          BoxShadow(
+            color: const Color(0xFF1B2A46).withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -558,7 +589,51 @@ class _PanelMerek extends StatelessWidget {
                           height: 1.65,
                           color: Color(0xFFB6C3D6)),
                     ),
-                    const SizedBox(height: 38),
+                    const SizedBox(height: 26),
+
+                    // Tiga chip kaca — aksi utama dalam satu pandangan
+                    // (inspirasi layout halaman masuk produk modern).
+                    Row(
+                      children: [
+                        for (final (ikon, label) in const [
+                          (Icons.fingerprint_rounded, 'Clock In/Out'),
+                          (Icons.history_rounded, 'Riwayat Cloud'),
+                          (Icons.event_note_rounded, 'Izin Online'),
+                        ]) ...[
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(T.rMd),
+                                border: Border.all(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.16)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(ikon, size: 18,
+                                      color: const Color(0xFFDCE7FF)),
+                                  const SizedBox(height: 6),
+                                  Text(label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFDCE7FF))),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (ikon != Icons.event_note_rounded)
+                            const SizedBox(width: 10),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 30),
 
                     for (final (ikon, judul, ket) in _fitur)
                       Padding(
@@ -709,6 +784,25 @@ class _Lingkaran extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.white.withValues(alpha: alpha),
+      ),
+    );
+  }
+}
+
+/// Lingkaran garis tipis sebagai ornamen panel kanan (dekoratif saja).
+class _LingkaranGaris extends StatelessWidget {
+  const _LingkaranGaris({required this.ukuran});
+
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: ukuran,
+      height: ukuran,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0xFF263858).withValues(alpha: 0.08), width: 22),
       ),
     );
   }

@@ -1,18 +1,18 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
-import 'firebase_options.dart';
 import 'models/models.dart';
 import 'screens/admin/admin_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell_screen.dart';
 import 'state/app_state.dart';
 
-Future<void> main() async {
+/// Inisialisasi Firebase TIDAK lagi dilakukan di sini — dipindah ke
+/// `AppState.init()` supaya frame pertama langsung tergambar tanpa
+/// menunggu jaringan (perbaikan loading lama sebelum halaman login).
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const TipsenApp());
 }
 
@@ -43,13 +43,53 @@ class _GerbangSesi extends StatelessWidget {
     final app = context.watch<AppState>();
 
     if (!app.siap) {
-      return const Scaffold(
+      // Loading berjenjang (branded) — menyambung mulus dari splash HTML:
+      // logo + nama aplikasi + tagline, bukan spinner polos.
+      return Scaffold(
         backgroundColor: T.canvas,
         body: Center(
-          child: SizedBox(
-            width: 26,
-            height: 26,
-            child: CircularProgressIndicator(strokeWidth: 2.4, color: T.navy),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: T.navy,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF263858).withValues(alpha: 0.28),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                alignment: Alignment.center,
+                child: const Text('T',
+                    style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white)),
+              ),
+              const SizedBox(height: 14),
+              const Text('TIPSEN',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 3,
+                      color: T.navy)),
+              const SizedBox(height: 4),
+              const Text('Menyiapkan aplikasi presensi…',
+                  style: TextStyle(fontSize: 11.5, color: T.textSecondary)),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.4, color: T.navy),
+              ),
+            ],
           ),
         ),
       );
