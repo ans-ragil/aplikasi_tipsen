@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../core/widgets.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import '../utils/filter_riwayat.dart';
 import 'detail_pengajuan_screen.dart';
 import 'detail_presensi_screen.dart';
 import 'shell_screen.dart';
@@ -42,10 +43,32 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   /// null = semua periode.
   DateTime? _periode = DateTime(DateTime.now().year, DateTime.now().month);
 
+  /// Kata kunci pencarian (Minggu 13) — jenis, alasan, lokasi, tanggal.
+  final TextEditingController _kataKunci = TextEditingController();
+
+  /// Filter status pengajuan aktif (chip 'Semua'/'Menunggu'/…).
+  String _status = statusSemua;
+
+  @override
+  void dispose() {
+    _kataKunci.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final entri = _susunEntri(app);
+
+    // Minggu 13 — jumlah chip dihitung dari data LENGKAP (tab + periode)
+    // sebelum disaring kata kunci, sehingga angka chip tetap stabil.
+    final entriMentah = _susunEntri(app);
+    final entri = _terapkanFilter(entriMentah);
+    final adaFilter = filterAktif(
+        kataKunci: _kataKunci.text, status: _status);
+    final jumlahStatus = hitungStatusPengajuan([
+      for (final e in entriMentah)
+        if (e.pengajuan != null) e.pengajuan!,
+    ]);
 
     final (judul, subjudul) = switch (_filter) {
       RiwayatFilter.semua => (
@@ -64,7 +87,6 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
     final totalMenit = entri.fold<int>(
         0, (t, e) => t + (e.presensi?.durasiMenit ?? 0));
-    final grup = _kelompokkan(entri);
 
     // ── Kepala halaman ───────────────────────────────────────
     final kepala = Column(
@@ -159,56 +181,106 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
       ],
     );
 
-    // ── Daftar / keadaan kosong ──────────────────────────────
-    final daftar = <Widget>[
-      if (entri.isEmpty)
-        _KeadaanKosong(filter: _filter)
-      else
-        for (final g in grup) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8, top: 4),
-            child: Row(
-              children: [
-                Text(g.key.toUpperCase(),
-                    style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                        color: T.textMuted)),
-                const SizedBox(width: 8),
-                Expanded(child: Container(height: 1, color: T.border)),
-                const SizedBox(width: 8),
-                Text('${g.value.length}',
-                    style:
-                        const TextStyle(fontSize: 10.5, color: T.textMuted)),
-              ],
+    // ── Bilah pencarian (Minggu 13) ──────────────────────────
+    final bilahCari = TextField(
+      controller: _kataKunci,
+      onChanged: (_) => setState(() {}),
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 12.5),
+      decoration: InputDecoration(
+        hintText: 'Cari jenis, alasan, lokasi, atau tanggal…',
+        hintStyle: const TextStyle(fontSize: 12, color: T.textMuted),
+        prefixIcon:
+            const Icon(Icons.search_rounded, size: 20, color: T.textMuted),
+        suffixIcon: _kataKunci.text.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close_rounded,
+                    size: 18, color: T.textMuted),
+                onPressed: () {
+                  setState(() => _kataKunci.clear());
+                },
+              ),
+        isDense: true,
+        filled: true,
+        fillColor: T.card,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        border: _garis(T.border),
+        enabledBorder: _garis(T.border),
+        focusedBorder: _garis(T.accent),
+      ),
+    );
+
+    // ── Chip status berjumlah (Minggu 13) ────────────────────
+    // Jumlah dihitung dari data lengkap; chip hanya menyaring tampilan.
+    final chipsStatus = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final s in statusPengajuanTersedia)
+          FilterChip(
+            label: Text(
+              '$s (${s == statusSemua
+                  ? (jumlahStatus['total'] ?? 0)
+                  : (jumlahStatus[s] ?? 0)})',
             ),
+            selected: _status == s,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            labelStyle: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: _status == s ? Colors.white : T.textSecondary,
+            ),
+            selectedColor: T.navy,
+            backgroundColor: T.card,
+            checkmarkColor: Colors.white,
+            side: BorderSide(color: _status == s ? T.navy : T.border),
+            onSelected: (_) => setState(() => _status = s),
           ),
-          for (final e in g.value)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: e.presensi != null
-                  ? _ItemPresensi(
-                      presensi: e.presensi!,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              DetailPresensiScreen(presensi: e.presensi!),
-                        ),
-                      ),
-                    )
-                  : _ItemIzin(
-                      pengajuan: e.pengajuan!,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => DetailPengajuanScreen(
-                              pengajuan: e.pengajuan!),
-                        ),
-                      ),
-                    ),
-            ),
-        ],
-    ];
+      ],
+    );
+
+    // ── Daftar / keadaan kosong ──────────────────────────────
+    // Minggu 13 — satu pohon widget, dua tata letak: ListView satu kolom
+    // di ponsel, GridView dua kolom (tinggi kartu dipatok mainAxisExtent)
+    // bila lebar kontainernya ≥ 860 px.
+    Widget bangunDaftar() {
+      if (entri.isEmpty) {
+        return _KeadaanKosong(
+            filter: _filter, adaData: entriMentah.isNotEmpty, adaFilter: adaFilter);
+      }
+      return LayoutBuilder(
+        builder: (context, c) {
+          if (c.maxWidth >= 860) {
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 74, // tinggi kartu dipatok — anti overflow
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: entri.length,
+              itemBuilder: (context, i) => _kartuEntri(entri[i]),
+            );
+          }
+          return Column(
+            children: [
+              for (final e in entri)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _kartuEntri(e),
+                ),
+            ],
+          );
+        },
+      );
+    }
+
+    final daftarKonten = bangunDaftar();
 
     // ── Ekspor ───────────────────────────────────────────────
     final aksiEkspor = Column(
@@ -252,9 +324,15 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                         children: [
                           periodeCard,
                           const SizedBox(height: 12),
+                          bilahCari,
+                          const SizedBox(height: 10),
+                          if (_filter != RiwayatFilter.hadir) ...[
+                            chipsStatus,
+                            const SizedBox(height: 10),
+                          ],
                           tabFilter,
                           const SizedBox(height: 14),
-                          ...daftar,
+                          daftarKonten,
                         ],
                       ),
                     ),
@@ -290,11 +368,17 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
               const SizedBox(height: 14),
               periodeCard,
               const SizedBox(height: 10),
+              bilahCari,
+              const SizedBox(height: 10),
+              if (_filter != RiwayatFilter.hadir) ...[
+                chipsStatus,
+                const SizedBox(height: 10),
+              ],
               ringkasan,
               const SizedBox(height: 12),
               tabFilter,
               const SizedBox(height: 14),
-              ...daftar,
+              daftarKonten,
               const SizedBox(height: 10),
               aksiEkspor,
             ],
@@ -330,15 +414,46 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     return list;
   }
 
-  /// Kelompokkan per bulan, urut dari yang terbaru.
-  List<MapEntry<String, List<_Entri>>> _kelompokkan(List<_Entri> entri) {
-    final map = <String, List<_Entri>>{};
-    for (final e in entri) {
-      final k = bulanTahun(e.tanggal);
-      map.putIfAbsent(k, () => []).add(e);
-    }
-    return map.entries.toList();
+  /// Terapkan kata kunci + chip status (Minggu 13) pada hasil tab & periode.
+  /// Fungsi penyaring murni di `lib/utils/filter_riwayat.dart` dipakai di sini
+  /// sehingga aturan pencarian hanya ditulis sekali dan mudah diuji unit test.
+  List<_Entri> _terapkanFilter(List<_Entri> entri) {
+    final kata = _kataKunci.text;
+    if (!filterAktif(kataKunci: kata, status: _status)) return entri;
+    return entri.where((e) {
+      if (e.presensi != null) {
+        return saringPresensi([e.presensi!], kataKunci: kata).isNotEmpty;
+      }
+      return saringPengajuan([e.pengajuan!],
+              kataKunci: kata, status: _status)
+          .isNotEmpty;
+    }).toList();
   }
+
+  /// Kartu satu entri (presensi atau pengajuan) — dipakai ListView maupun
+  /// GridView dua kolom.
+  Widget _kartuEntri(_Entri e) => e.presensi != null
+      ? _ItemPresensi(
+          presensi: e.presensi!,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => DetailPresensiScreen(presensi: e.presensi!),
+            ),
+          ),
+        )
+      : _ItemIzin(
+          pengajuan: e.pengajuan!,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => DetailPengajuanScreen(pengajuan: e.pengajuan!),
+            ),
+          ),
+        );
+
+  OutlineInputBorder _garis(Color warna) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(T.rMd),
+        borderSide: BorderSide(color: warna),
+      );
 
   // ── Aksi ───────────────────────────────────────────────────
   Future<void> _pilihPeriode(BuildContext context) async {
@@ -702,26 +817,48 @@ class _ItemIzin extends StatelessWidget {
 }
 
 class _KeadaanKosong extends StatelessWidget {
-  const _KeadaanKosong({required this.filter});
+  const _KeadaanKosong({
+    required this.filter,
+    required this.adaData,
+    required this.adaFilter,
+  });
 
   final RiwayatFilter filter;
 
+  /// Masih ada data pada tab & periode ini (sebelum kata kunci)?
+  /// false → pesan "belum ada data".
+  final bool adaData;
+
+  /// Ada kata kunci / chip status aktif?
+  /// true (bersama adaData) → pesan "tidak ada yang cocok" (Minggu 13).
+  final bool adaFilter;
+
   @override
   Widget build(BuildContext context) {
-    final (judul, ket) = switch (filter) {
-      RiwayatFilter.semua => (
-          'Belum ada catatan pada periode ini',
-          'Catatan presensi dan pengajuan Anda akan tampil di sini.'
-        ),
-      RiwayatFilter.hadir => (
-          'Belum ada presensi pada periode ini',
-          'Lakukan presensi pada menu Presensi untuk mulai mencatat.'
-        ),
-      RiwayatFilter.izin => (
-          'Belum ada pengajuan pada periode ini',
-          'Ajukan cuti atau izin melalui menu Pengajuan Izin.'
-        ),
-    };
+    final (ikon, judul, ket) = !adaData
+        ? switch (filter) {
+            RiwayatFilter.semua => (
+                Icons.inbox_rounded,
+                'Belum ada catatan pada periode ini',
+                'Catatan presensi dan pengajuan Anda akan tampil di sini.'
+              ),
+            RiwayatFilter.hadir => (
+                Icons.inbox_rounded,
+                'Belum ada presensi pada periode ini',
+                'Lakukan presensi pada menu Presensi untuk mulai mencatat.'
+              ),
+            RiwayatFilter.izin => (
+                Icons.inbox_rounded,
+                'Belum ada pengajuan pada periode ini',
+                'Ajukan cuti atau izin melalui menu Pengajuan Izin.'
+              ),
+          }
+        : (
+            Icons.search_off_rounded,
+            'Tidak ada catatan yang cocok',
+            'Data ada, tetapi tidak cocok dengan kata kunci atau filter '
+                'status. Ubah pencarian untuk memperluas hasil.'
+          );
 
     return Container(
       width: double.infinity,
@@ -733,7 +870,7 @@ class _KeadaanKosong extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(Icons.inbox_rounded, size: 38, color: T.textMuted),
+          Icon(ikon, size: 38, color: T.textMuted),
           const SizedBox(height: 10),
           Text(judul,
               textAlign: TextAlign.center,

@@ -9,6 +9,7 @@ import '../core/widgets.dart';
 import '../models/models.dart';
 import '../services/layanan_firestore.dart';
 import '../state/app_state.dart';
+import '../utils/filter_riwayat.dart';
 import 'pengajuan_screen.dart';
 import 'shell_screen.dart';
 
@@ -113,6 +114,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
           onBukaRiwayat: widget.onBukaRiwayat,
         );
 
+        // Minggu 12 — panduan langkah di Beranda: pengguna selalu tahu
+        // langkah berikutnya, alur tidak berhenti di tengah.
+        final panduan = _PanduanLangkah(langkah: app.langkah, web: web);
+
         final menu = _MenuCepatGrid(
           web: web,
           onPresensi: widget.onBukaPresensi,
@@ -140,6 +145,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                       flex: 4,
                       child: Column(
                         children: [
+                          panduan,
+                          const SizedBox(height: 16),
                           ringkasan,
                           const SizedBox(height: 16),
                           const _KartuLokasiCloud(),
@@ -182,6 +189,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
               sapaan,
               const SizedBox(height: 16),
               hero,
+              const SizedBox(height: 14),
+              panduan,
               const SizedBox(height: 20),
               ringkasan,
               const SizedBox(height: 16),
@@ -514,6 +523,104 @@ class _KartuHero extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// PANDUAN LANGKAH (MINGGU 12 — ALUR BISNIS INTI)
+// ═══════════════════════════════════════════════════════════════
+
+/// Tiga langkah alur presensi (Clock In → Clock Out → Riwayat) dengan
+/// langkah berikutnya disorot. Pengguna tidak perlu menebak apa yang
+/// harus dilakukan setelah halaman terbuka — alur tidak berhenti di tengah.
+class _PanduanLangkah extends StatelessWidget {
+  const _PanduanLangkah({required this.langkah, required this.web});
+
+  final LangkahPresensi langkah;
+  final bool web;
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = langkah.index; // 0 = belum Clock In, 1 = belum pulang, 2 = selesai
+    const data = [
+      (Icons.fingerprint_rounded, 'Clock In', 'Selfie & lokasi'),
+      (Icons.logout_rounded, 'Clock Out', 'Catat jam pulang'),
+      (Icons.history_rounded, 'Cek Riwayat', 'Tersimpan di cloud'),
+    ];
+
+    return AppCard(
+      padding:
+          EdgeInsets.symmetric(horizontal: web ? 16 : 14, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionLabel('Langkah Presensi Hari Ini'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < data.length; i++) ...[
+                if (i > 0)
+                  Container(
+                    width: 22,
+                    height: 2,
+                    margin: const EdgeInsets.only(bottom: 28),
+                    color: i <= aktif ? T.green : T.border,
+                  ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: i < aktif
+                              ? T.greenBg
+                              : (i == aktif ? T.blueBg : T.canvas),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: i < aktif
+                                ? T.green
+                                : (i == aktif ? T.accent : T.border),
+                            width: i == aktif ? 2 : 1,
+                          ),
+                        ),
+                        child: Icon(
+                          i < aktif ? Icons.check_rounded : data[i].$1,
+                          size: 17,
+                          color: i < aktif
+                              ? T.green
+                              : (i == aktif ? T.accent : T.textMuted),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        data[i].$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: i == aktif
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: i <= aktif ? T.text : T.textMuted,
+                        ),
+                      ),
+                      Text(
+                        data[i].$3,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 9.5, color: T.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
 // RINGKASAN BULAN
 // ═══════════════════════════════════════════════════════════════
 class _RingkasanBulan extends StatelessWidget {
@@ -527,8 +634,19 @@ class _RingkasanBulan extends StatelessWidget {
   final DateTime bulan;
   final void Function(RiwayatFilter) onBukaRiwayat;
 
+  /// (label status, warna) untuk ringkasan 3 status pengajuan.
+  static const _statusRingkasan = [
+    ('Menunggu', T.amber),
+    ('Disetujui', T.green),
+    ('Ditolak', T.red),
+  ];
+
   @override
   Widget build(BuildContext context) {
+    // Minggu 13 — ringkasan 3 status pengajuan dihitung dari satu sumber
+    // data (stream pengajuan yang sama dengan halaman Riwayat).
+    final jumlahStatus = hitungStatusPengajuan(app.pengajuanSaya());
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -562,6 +680,39 @@ class _RingkasanBulan extends StatelessWidget {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        // Ringkasan 3 status pengajuan (Menunggu · Disetujui · Ditolak).
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              for (var i = 0; i < _statusRingkasan.length; i++) ...[
+                if (i > 0)
+                  Container(width: 1, height: 30, color: T.border),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${jumlahStatus[_statusRingkasan[i].$1] ?? 0}',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: _statusRingkasan[i].$2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _statusRingkasan[i].$1,
+                        style: const TextStyle(
+                            fontSize: 10, color: T.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 10),
         AppCard(
