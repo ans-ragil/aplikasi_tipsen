@@ -3,6 +3,18 @@
 Proyek individu mata kuliah **Mobile and Web Application Development** (Ganjil 2026/2027).
 Mahasiswa: Anisa Ragil Saputri — NIM 23.01.55.0009 — Kelas A1/A2DLC.
 
+> ## 🔗 Tautan Pengumpulan
+>
+> | | URL |
+> |---|---|
+> | **Aplikasi (live — Firebase Hosting)** | **https://tipsen-app.web.app** |
+> | **Kode sumber (GitHub)** | **https://github.com/ans-ragil/aplikasi_tipsen** |
+>
+> Akun untuk mencoba: karyawan `anisa@tipsen.id` / `tipsen123` ·
+> HC Admin `bambang@tipsen.id` / `admin123` ·
+> hasil daftar email biasa `budi.santoso.demo@gmail.com` / `budi123456`.
+> Tabel luaran per minggu (uji & bukti) ada di bagian bawah README.
+
 TIPSEN adalah aplikasi presensi online karyawan berbasis **Flutter** (mobile + web) dengan
 **Firebase** (Authentication email/password, Cloud Firestore, Hosting).
 
