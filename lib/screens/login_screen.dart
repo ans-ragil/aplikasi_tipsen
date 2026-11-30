@@ -235,7 +235,8 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 4),
             Text(
                 _modeDaftar
-                    ? 'Buat akun simulasi untuk mencoba TIPSEN.'
+                    ? 'Gunakan email apa saja — Gmail, Yahoo, dll — '
+                        'untuk mendaftar.'
                     : 'Gunakan email karyawan yang terdaftar.',
                 style:
                     const TextStyle(fontSize: 12, color: T.textSecondary)),
@@ -262,10 +263,10 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _emailC,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Email Karyawan',
-                hintText: 'nama@tipsen.id',
-                prefixIcon: Icon(Icons.mail_outline_rounded,
+              decoration: InputDecoration(
+                labelText: _modeDaftar ? 'Email Aktif' : 'Email Karyawan',
+                hintText: _modeDaftar ? 'nama@gmail.com' : 'nama@tipsen.id',
+                prefixIcon: const Icon(Icons.mail_outline_rounded,
                     size: 19, color: T.textMuted),
               ),
               style: const TextStyle(fontSize: 14),
@@ -279,6 +280,33 @@ class _LoginScreenState extends State<LoginScreen> {
                 return null;
               },
             ),
+            if (_modeDaftar) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: T.blueBg,
+                  borderRadius: BorderRadius.circular(T.rMd),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.info_outline_rounded,
+                        size: 15, color: T.accent),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Tidak harus email kantor — email pribadi '
+                        '(mis. Gmail) bisa langsung dipakai. Profil baru '
+                        'otomatis tersimpan di cloud.',
+                        style: TextStyle(
+                            fontSize: 10.5, color: T.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             TextFormField(
               controller: _sandiC,

@@ -44,6 +44,17 @@ TIPSEN adalah aplikasi presensi online karyawan berbasis **Flutter** (mobile + w
 |-------|-------|------------|
 | Karyawan | `anisa@tipsen.id` | `tipsen123` |
 | HC Admin | `bambang@tipsen.id` | `admin123` |
+| Karyawan (hasil daftar email biasa) | `budi.santoso.demo@gmail.com` | `budi123456` |
+
+> **Pakai email biasa? Bisa.** Tidak harus email `@tipsen.id` — siapa pun bisa
+> mendaftar lewat tautan **"Daftar Akun"** di halaman masuk menggunakan email
+> aktif apa saja (Gmail, Yahoo, dll). Profil baru otomatis tersimpan ke
+> `users/{uid}` di Cloud Firestore dengan peran Karyawan dan langsung muncul
+> di Manajemen Karyawan Portal HC. Bukti uji di situs live:
+> [`docs/bukti-daftar-email-biasa-form.png`](docs/bukti-daftar-email-biasa-form.png)
+> → [`docs/bukti-daftar-email-biasa-beranda.png`](docs/bukti-daftar-email-biasa-beranda.png)
+> → [`docs/bukti-daftar-email-biasa-riwayat.png`](docs/bukti-daftar-email-biasa-riwayat.png)
+> (akun "Budi Santoso" terdaftar dengan Gmail dan langsung terhubung data cloud).
 
 ## Menjalankan project
 
